@@ -1,0 +1,11 @@
+type Vec2 = (F32, F32)
+
+trait fn default() -> Self
+
+impl fn Vec2.default() -> Vec2 {
+    return (0.0, 0.0)
+}
+
+fn main() {
+    let v = Vec2.default()
+}

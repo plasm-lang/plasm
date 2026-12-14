@@ -3,9 +3,10 @@ use std::fmt::{Display, Formatter, Result};
 use super::ast::{
     AST, Alias, Argument, BinaryExpr, CallArgument, Expr, ExternalFunction,
     FieldAccess, Function, FunctionCall, FunctionSignature, IndexAccess,
-    InternalFunction, Item, Literal, MethodCall, Place, Statement, StructField,
-    StructLiteralExpr, StructLiteralField, StructType, TupleLiteralExpr, TupleType,
-    Type, TypeDefinition, UnaryExpr, UnaryOp, VariableDeclaration,
+    InternalFunction, Item, Literal, MethodCall, NamedType, Place, Statement,
+    StructField, StructLiteralExpr, StructLiteralField, StructType,
+    TupleLiteralExpr, TupleType, Type, TypeDefinition, UnaryExpr, UnaryOp,
+    VariableDeclaration,
 };
 
 impl Display for AST {
@@ -39,7 +40,18 @@ impl Display for Alias {
 
 impl Display for TypeDefinition {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        writeln!(f, "type {} = {}", self.name, self.ty)
+        if let Some(generic_params) = &self.generic_params {
+            write!(f, "type {}[", self.name)?;
+            for (i, param) in generic_params.node.iter().enumerate() {
+                if i > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{}", param.node.name)?;
+            }
+            writeln!(f, "] = {}", self.ty)
+        } else {
+            writeln!(f, "type {} = {}", self.name, self.ty)
+        }
     }
 }
 
@@ -125,6 +137,23 @@ impl Display for Literal {
             Literal::Integer(value) => write!(f, "{value}"),
             Literal::Float(spanned) => write!(f, "{spanned}"),
         }
+    }
+}
+
+impl Display for NamedType {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        write!(f, "{}", self.name)?;
+        if let Some(generic_params) = &self.generic_params {
+            write!(f, "[")?;
+            for (i, param) in generic_params.node.iter().enumerate() {
+                if i > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "{}", param.node.name)?;
+            }
+            write!(f, "]")?;
+        }
+        Ok(())
     }
 }
 

@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use diagnostic::Spanned;
+use diagnostic::{Span, Spanned};
 use serde::Serialize;
 use tokenizer::Number;
 use utils::bin_op::BinaryOp;
@@ -192,6 +192,7 @@ pub struct CallArgument {
 pub struct TypeDefinition {
     pub name: S<String>,
     pub ty: S<Type>,
+    pub generic_params: Option<S<Vec<S<GenericTypeParameter>>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -199,24 +200,28 @@ pub enum Type {
     Primitive(PrimitiveType),
     Struct(StructType),
     Tuple(TupleType),
-    Named(String),
+    Named(NamedType),
     // String, // TODO
     // Path,   // TODO
 }
 
 impl Type {
-    pub fn from_ident(identifier: &str) -> Self {
+    pub fn from_ident(identifier: &str, span: Span) -> Self {
         if let Ok(ty) = PrimitiveType::from_str(identifier) {
             return Self::Primitive(ty);
         }
 
-        Self::Named(identifier.to_string())
+        Self::Named(NamedType {
+            name: S::new(identifier.to_string(), span),
+            generic_params: None,
+        })
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StructType {
     pub fields: Vec<S<StructField>>,
+    pub generic_params: Option<S<Vec<S<GenericTypeParameter>>>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -247,6 +252,12 @@ pub struct MethodCall {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TupleType(pub Vec<S<Type>>);
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NamedType {
+    pub name: S<String>,
+    pub generic_params: Option<S<Vec<S<GenericTypeParameter>>>>,
+}
+
 // `Place` and `FieldAccess`/`IndexAccess` are similar, but `Place` is for
 // assignment target only, `FieldAccess`/`IndexAccess` is for expression. It's
 // not unified to avoid expression assignment like `3 = 5` or `"string1" =
@@ -262,4 +273,9 @@ pub enum Place {
         base: Box<S<Place>>,
         index: S<usize>,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GenericTypeParameter {
+    pub name: S<String>,
 }

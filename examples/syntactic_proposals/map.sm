@@ -1,0 +1,26 @@
+type ListMap[T, U] = struct {
+    list: List[T],
+    map_fn: fn(T) -> U,
+}
+
+fn List[T, U].map(list, map_fn: fn(T) -> U) -> ListMap[T, U] {
+    return {
+        list: list,
+        map_fn: map_fn,
+    }
+}
+
+fn collect[T, U](list_map: ListMap[T, U]) -> List[U] {
+    let result = List[U].new_with_capacity(list_map.list.len())
+    for item in list_map.list {
+        result.push(list_map.map_fn(item))
+    }
+    return result
+}
+
+fn main() {
+    let list = [1, 2, 3, 4, 5]
+    let updated_list = list
+        .map(fn(x) x * 2)
+        .collect()
+}

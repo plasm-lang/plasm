@@ -7,13 +7,15 @@ use utils::bin_op::BinaryOp;
 
 use super::ast::{
     AST, Alias, Argument, BinaryExpr, Block, CallArgument, Expr, ExternalFunction,
-    FieldAccess, Function, FunctionCall, FunctionSignature, IndexAccess,
-    InternalFunction, Literal, MethodCall, Place, Statement, StructField,
-    StructLiteralExpr, StructLiteralField, StructType, TupleLiteralExpr, TupleType,
-    Type, TypeDefinition, UnaryExpr, UnaryOp, VariableDeclaration,
+    FieldAccess, Function, FunctionCall, FunctionSignature, GenericTypeParameter,
+    IndexAccess, InternalFunction, Literal, MethodCall, Place, Statement,
+    StructField, StructLiteralExpr, StructLiteralField, StructType,
+    TupleLiteralExpr, TupleType, Type, TypeDefinition, UnaryExpr, UnaryOp,
+    VariableDeclaration,
 };
 use super::error::ParseError;
 use super::lookahead::Lookahead;
+use crate::NamedType;
 
 // Const messages for expected tokens in error reporting
 const IDENTIFIER: &str = "identifier";
@@ -285,20 +287,61 @@ where
     fn parse_type_definition(&mut self) -> Result<TypeDefinition, S<ParseError>> {
         self.expect(Token::Keyword(Keyword::Type))?;
         let (type_name, type_name_span) = self.expect_ident()?;
+
+        let generic_params = if let Some((Token::Bracket(Bracket::SquareOpen), _)) =
+            self.iter.peek()
+        {
+            self.parse_generic_params()?
+        } else {
+            None
+        };
+
         self.expect(Token::SpecialSymbol(SpecialSymbol::Equals))?;
         let ty = self.parse_type()?;
         let ty_def = TypeDefinition {
             name: S::new(type_name, type_name_span),
             ty,
+            generic_params,
         };
         Ok(ty_def)
+    }
+
+    fn parse_generic_params(
+        &mut self,
+    ) -> Result<Option<S<Vec<S<GenericTypeParameter>>>>, S<ParseError>> {
+        let generics_start_span =
+            self.expect(Token::Bracket(Bracket::SquareOpen))?;
+        let generics = self.parse_comma_separated(
+            &Token::Bracket(Bracket::SquareClose),
+            STRUCT_FIELD_OR_CURLY,
+            COMMA_OR_CURLY,
+            Self::parse_generic_type_param,
+        )?;
+        let generics_end_span = self.last_span;
+        Ok(Some(S::new(
+            generics,
+            generics_start_span.join(generics_end_span),
+        )))
     }
 
     fn parse_type(&mut self) -> Result<S<Type>, S<ParseError>> {
         match self.iter.peek() {
             Some((Token::Identifier(_), _)) => {
                 let (type_name, type_name_span) = self.expect_ident()?;
-                let ty = Type::from_ident(&type_name);
+
+                let generic_params =
+                    if let Some((Token::Bracket(Bracket::SquareOpen), _)) =
+                        self.iter.peek()
+                    {
+                        self.parse_generic_params()?
+                    } else {
+                        None
+                    };
+
+                let ty = Type::Named(NamedType {
+                    name: S::new(type_name, type_name_span),
+                    generic_params,
+                });
                 Ok(S::new(ty, type_name_span))
             }
             Some((Token::Keyword(Keyword::Struct), _)) => {
@@ -328,7 +371,10 @@ where
             Self::parse_struct_field,
         )?;
 
-        let struct_type = StructType { fields };
+        let struct_type = StructType {
+            fields,
+            generic_params: None,
+        };
         let span = start_span.join(self.last_span);
         Ok(S::new(struct_type, span))
     }
@@ -374,6 +420,18 @@ where
         Ok(alias)
     }
 
+    fn parse_generic_type_param(
+        &mut self,
+    ) -> Result<S<GenericTypeParameter>, S<ParseError>> {
+        let (name, name_span) = self.expect_ident()?;
+        Ok(S::new(
+            GenericTypeParameter {
+                name: S::new(name, name_span),
+            },
+            name_span,
+        ))
+    }
+
     fn parse_function_arg(&mut self) -> Result<S<Argument>, S<ParseError>> {
         let (arg_name, arg_name_span) = self.expect_ident()?;
         self.expect(Token::SpecialSymbol(SpecialSymbol::Colon))?;
@@ -391,6 +449,7 @@ where
 
         let (func_name, func_name_span, associated_type) =
             match (self.iter.peek_nth(0), self.iter.peek_nth(1)) {
+                // Open function
                 (
                     Some((Token::Identifier(_), _)),
                     Some((Token::Bracket(Bracket::RoundOpen), _)),
@@ -398,15 +457,18 @@ where
                     let (func_name, func_name_span) = self.expect_ident()?;
                     (func_name, func_name_span, None)
                 }
+                // Type-associated function
                 (
                     Some((Token::Identifier(_), _)),
                     Some((Token::SpecialSymbol(SpecialSymbol::Dot), _)),
                 ) => {
+                    todo!("Parse generics");
                     let (associated_type, associated_type_span) =
                         self.expect_ident()?;
                     self.expect(Token::SpecialSymbol(SpecialSymbol::Dot))?;
                     let (func_name, func_name_span) = self.expect_ident()?;
-                    let ty = Type::from_ident(&associated_type);
+                    let ty =
+                        Type::from_ident(&associated_type, associated_type_span);
                     (
                         func_name,
                         func_name_span,
@@ -1685,6 +1747,32 @@ mod tests {
                 alias MyInt = I32
 
                 alias MyInt2 = MyInt
+            "},
+        );
+    }
+
+    #[test]
+    fn test_type_generics() {
+        parse_and_check_by_display(
+            indoc! {"
+                type Box[T] = struct { inner: T }
+                type Vec2[T] = (T, T)
+                type Pair[T, U] = (T, U)
+                type Phantom[T] = I32
+                type Empty[] = Void
+
+                fn main() {
+                    let box: Box[I32] = { inner: 42 }
+                    let vec2: Vec2[I32] = (1, 2)
+                    let pair: Pair[I32, F32] = (42, 3.14)
+                    let phantom: Phantom[Bool] = 42
+                    let empty: Empty[] = Void
+                }
+            "},
+            indoc! {"
+                type Vec2[T] = (T, T)
+
+                type Pair[T, U] = (T, U)
             "},
         );
     }

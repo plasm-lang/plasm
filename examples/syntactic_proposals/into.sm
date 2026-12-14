@@ -1,0 +1,26 @@
+trait fn into[T](Self) -> T
+
+impl fn I32.into(self) -> Bool {
+    return self != 0
+}
+
+fn List[T].any(list: List[T]) -> Bool with T.into[Bool] {
+    for item in list {
+        if item {
+            return true
+        }
+    }
+    return false
+}
+
+fn main() {
+    let a: I32 = 1
+    let b: Bool = a.into()
+
+    let list = List
+        .new()
+        .push(0)
+        .push(0)
+        .push(1)
+    let has_true = list.any()
+}

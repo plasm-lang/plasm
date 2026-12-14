@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use ast::NamedType;
 use diagnostic::{MaybeSpanned, Span, Spanned};
 use utils::bin_op::BinaryOp;
 use utils::ids::{ExprId, FuncId, HIRTypeId, LocalId};
@@ -157,7 +158,8 @@ impl ASTTranslator {
                         Spanned::new(ty_id, ast_ty_span)
                     });
 
-                // Check for uniqueness and insert into funcs_map and functions_to_process
+                // Check for uniqueness and insert into funcs_map and
+                // functions_to_process
                 if let Some(a) = associated_type {
                     if self.hir.funcs_map.contains_name_with_associated_type(
                         &func_signature.name.node,
@@ -203,7 +205,10 @@ impl ASTTranslator {
         }
         let mut resolving = Vec::new();
         self.translate_type(
-            ast::Type::Named(name.node.clone()),
+            ast::Type::Named(NamedType {
+                name: name.clone(),
+                generic_params: None, // TODO
+            }),
             name.span,
             &mut resolving,
         );
@@ -211,8 +216,11 @@ impl ASTTranslator {
 
     fn translate_alias(&mut self, alias: ast::Alias) -> Option<HIRTypeId> {
         // Check for re-aliasing of an existing alias
-        if let ast::Type::Named(name) = &alias.ty.node
-            && let Some(re_alias) = self.aliases_registry.get(name).cloned()
+        if let ast::Type::Named(NamedType {
+            name,
+            generic_params: _,
+        }) = &alias.ty.node
+            && let Some(re_alias) = self.aliases_registry.get(&name.node).cloned()
         {
             return self.translate_alias(re_alias);
         }
@@ -386,7 +394,12 @@ impl ASTTranslator {
                 }
                 HIRType::Tuple(TupleType(elements))
             }
-            ast::Type::Named(name) => {
+            ast::Type::Named(ast::NamedType {
+                name,
+                generic_params: _,
+            }) => {
+                let name = name.node;
+
                 // Check resolution cache first
                 if let Some(cached) = self.resolved_named_types.get(&name).copied() {
                     return match cached {

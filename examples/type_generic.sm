@@ -1,0 +1,21 @@
+type Box[T] = struct { inner: T }
+type Vec2[T] = (T, T)
+type Pair[T, U] = (T, U)
+type Phantom[T] = I32
+type Empty[] = Void
+
+fn Box[T].print() {}
+fn Vec2[I32].print() {}
+
+fn main() {
+    let box: Box[I32] = { inner: 42 }
+    let vec2_i32: Vec2[I32] = (1, 2)
+    let vec2_u8: Vec2[U8] = (1, 2)
+    let pair: Pair[I32, F32] = (42, 3.14)
+    let phantom: Phantom[Bool] = 42
+    let empty: Empty[] = Void
+
+    box.print()
+    vec2_i32.print()
+    vec2_u8.print() // Error expected
+}

@@ -1,0 +1,21 @@
+type Vec2 = (F32, F32)
+
+// `Output` is an associated type.
+trait fn add[R](Self, R) -> type Output
+
+impl fn Vec2.add(l, r: Vec2) -> Vec2 {
+    return (l.0 + r.0, l.1 + r.1)
+}
+
+fn sum3[T](a: T, b: T, c: T) -> T with T.add[T] {
+    return a.add(b).add(c)
+}
+
+fn main() {
+    let v1: Vec2 = (1.0, 2.0)
+    let v2: Vec2 = (3.0, 4.0)
+
+    let res = v1.add(v2)
+
+    let res2 = sum3(v1, v2, res)
+}
