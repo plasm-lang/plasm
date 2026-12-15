@@ -39,6 +39,9 @@ const ASSIGNMENT_OR_STATEMENT_OR_CURLY: &str = "assignment, statement, or `}`";
 
 // For brevity
 type S<T> = Spanned<T>;
+type FilterFn = fn(&(Token, Span)) -> bool;
+type ParseResult<T> = Result<T, S<ParseError>>;
+type GenericParams = Option<S<Vec<S<GenericTypeParameter>>>>;
 
 pub fn parse<I>(token_iter: &mut I) -> (AST, Vec<S<ParseError>>)
 where
@@ -47,8 +50,6 @@ where
     let parser = ASTParser::new(token_iter);
     parser.parse()
 }
-
-type FilterFn = fn(&(Token, Span)) -> bool;
 
 pub struct ASTParser<'a, I: Iterator<Item = (Token, Span)>> {
     iter: Lookahead<Filter<&'a mut I, FilterFn>, 3>,
@@ -106,7 +107,7 @@ where
         )
     }
 
-    fn expect(&mut self, expected: Token) -> Result<Span, S<ParseError>> {
+    fn expect(&mut self, expected: Token) -> ParseResult<Span> {
         match self.take_next() {
             Some((token, span)) => {
                 if token == expected {
@@ -123,7 +124,7 @@ where
         &mut self,
         extract: F,
         expected: &str,
-    ) -> Result<(T, Span), S<ParseError>>
+    ) -> ParseResult<(T, Span)>
     where
         F: FnOnce(Token) -> Option<T>,
     {
@@ -136,7 +137,7 @@ where
         }
     }
 
-    fn expect_ident(&mut self) -> Result<(String, Span), S<ParseError>> {
+    fn expect_ident(&mut self) -> ParseResult<(String, Span)> {
         self.expect_extract(
             |t| match t {
                 Token::Identifier(s) => Some(s),
@@ -146,7 +147,7 @@ where
         )
     }
 
-    fn expect_number(&mut self) -> Result<(Number, Span), S<ParseError>> {
+    fn expect_number(&mut self) -> ParseResult<(Number, Span)> {
         self.expect_extract(
             |t| match t {
                 Token::Number(n) => Some(n),
@@ -167,9 +168,9 @@ where
         // Error message when a separator is expected.
         separator_expected_msg: &str,
         mut parse_item: F,
-    ) -> Result<Vec<T>, S<ParseError>>
+    ) -> ParseResult<Vec<T>>
     where
-        F: FnMut(&mut Self) -> Result<T, S<ParseError>>,
+        F: FnMut(&mut Self) -> ParseResult<T>,
     {
         let mut items = Vec::new();
         let mut expect_item = true;
@@ -284,7 +285,7 @@ where
         (ast, errors)
     }
 
-    fn parse_type_definition(&mut self) -> Result<TypeDefinition, S<ParseError>> {
+    fn parse_type_definition(&mut self) -> ParseResult<TypeDefinition> {
         self.expect(Token::Keyword(Keyword::Type))?;
         let (type_name, type_name_span) = self.expect_ident()?;
 
@@ -306,9 +307,7 @@ where
         Ok(ty_def)
     }
 
-    fn parse_generic_params(
-        &mut self,
-    ) -> Result<Option<S<Vec<S<GenericTypeParameter>>>>, S<ParseError>> {
+    fn parse_generic_params(&mut self) -> ParseResult<GenericParams> {
         let generics_start_span =
             self.expect(Token::Bracket(Bracket::SquareOpen))?;
         let generics = self.parse_comma_separated(
@@ -324,7 +323,7 @@ where
         )))
     }
 
-    fn parse_type(&mut self) -> Result<S<Type>, S<ParseError>> {
+    fn parse_type(&mut self) -> ParseResult<S<Type>> {
         match self.iter.peek() {
             Some((Token::Identifier(_), _)) => {
                 let (type_name, type_name_span) = self.expect_ident()?;
@@ -360,7 +359,7 @@ where
         }
     }
 
-    fn parse_struct_type(&mut self) -> Result<S<StructType>, S<ParseError>> {
+    fn parse_struct_type(&mut self) -> ParseResult<S<StructType>> {
         let start_span = self.expect(Token::Keyword(Keyword::Struct))?;
         self.expect(Token::Bracket(Bracket::CurlyOpen))?;
 
@@ -379,7 +378,7 @@ where
         Ok(S::new(struct_type, span))
     }
 
-    fn parse_struct_field(&mut self) -> Result<S<StructField>, S<ParseError>> {
+    fn parse_struct_field(&mut self) -> ParseResult<S<StructField>> {
         let (field_name, field_name_span) = self.expect_ident()?;
         self.expect(Token::SpecialSymbol(SpecialSymbol::Colon))?;
         let ty = self.parse_type()?;
@@ -393,7 +392,7 @@ where
         ))
     }
 
-    fn parse_tuple_type(&mut self) -> Result<S<TupleType>, S<ParseError>> {
+    fn parse_tuple_type(&mut self) -> ParseResult<S<TupleType>> {
         let start_span = self.expect(Token::Bracket(Bracket::RoundOpen))?;
 
         let types = self.parse_comma_separated(
@@ -408,7 +407,7 @@ where
         Ok(S::new(tuple_type, span))
     }
 
-    fn parse_alias(&mut self) -> Result<Alias, S<ParseError>> {
+    fn parse_alias(&mut self) -> ParseResult<Alias> {
         self.expect(Token::Keyword(Keyword::Alias))?;
         let (name, name_span) = self.expect_ident()?;
         self.expect(Token::SpecialSymbol(SpecialSymbol::Equals))?;
@@ -420,9 +419,7 @@ where
         Ok(alias)
     }
 
-    fn parse_generic_type_param(
-        &mut self,
-    ) -> Result<S<GenericTypeParameter>, S<ParseError>> {
+    fn parse_generic_type_param(&mut self) -> ParseResult<S<GenericTypeParameter>> {
         let (name, name_span) = self.expect_ident()?;
         Ok(S::new(
             GenericTypeParameter {
@@ -432,7 +429,7 @@ where
         ))
     }
 
-    fn parse_function_arg(&mut self) -> Result<S<Argument>, S<ParseError>> {
+    fn parse_function_arg(&mut self) -> ParseResult<S<Argument>> {
         let (arg_name, arg_name_span) = self.expect_ident()?;
         self.expect(Token::SpecialSymbol(SpecialSymbol::Colon))?;
         let ty = self.parse_type()?;
@@ -444,46 +441,10 @@ where
         Ok(S::new(arg, arg_span))
     }
 
-    fn parse_function(&mut self) -> Result<Function, S<ParseError>> {
+    fn parse_function(&mut self) -> ParseResult<Function> {
         self.expect(Token::Keyword(Keyword::Fn))?;
 
-        let (func_name, func_name_span, associated_type) =
-            match (self.iter.peek_nth(0), self.iter.peek_nth(1)) {
-                // Open function
-                (
-                    Some((Token::Identifier(_), _)),
-                    Some((Token::Bracket(Bracket::RoundOpen), _)),
-                ) => {
-                    let (func_name, func_name_span) = self.expect_ident()?;
-                    (func_name, func_name_span, None)
-                }
-                // Type-associated function
-                (
-                    Some((Token::Identifier(_), _)),
-                    Some((Token::SpecialSymbol(SpecialSymbol::Dot), _)),
-                ) => {
-                    todo!("Parse generics");
-                    let (associated_type, associated_type_span) =
-                        self.expect_ident()?;
-                    self.expect(Token::SpecialSymbol(SpecialSymbol::Dot))?;
-                    let (func_name, func_name_span) = self.expect_ident()?;
-                    let ty =
-                        Type::from_ident(&associated_type, associated_type_span);
-                    (
-                        func_name,
-                        func_name_span,
-                        Some(S::new(ty, associated_type_span)),
-                    )
-                }
-                _ => {
-                    let (token, span) = self.take_next().unwrap();
-                    return Err(self.unexpected_token(
-                        token,
-                        span,
-                        IDENTIFIER_WITH_ROUND_OR_DOT,
-                    ));
-                }
-            };
+        let (func_name, associated_type) = self.parse_function_name_and_type()?;
 
         self.expect(Token::Bracket(Bracket::RoundOpen))?;
 
@@ -504,7 +465,7 @@ where
         };
 
         let signature = FunctionSignature {
-            name: S::new(func_name, func_name_span),
+            name: func_name,
             args,
             return_type,
             associated_type,
@@ -531,7 +492,61 @@ where
         }
     }
 
-    fn parse_block(&mut self) -> Result<S<Block>, S<ParseError>> {
+    fn parse_function_name_and_type(
+        &mut self,
+    ) -> ParseResult<(S<String>, Option<S<Type>>)> {
+        let (first_ident, first_ident_span) = self.expect_ident()?;
+
+        // Check for generic parameters for the first identifier
+        let first_ident_generic_params = if matches!(
+            self.iter.peek(),
+            Some((Token::Bracket(Bracket::SquareOpen), _))
+        ) {
+            self.parse_generic_params()?
+        } else {
+            None
+        };
+
+        match self.iter.peek() {
+            // Open Function
+            Some((Token::Bracket(Bracket::RoundOpen), _span)) => {
+                Ok((S::new(first_ident, first_ident_span), None))
+            }
+            // Type-associated function
+            Some((Token::SpecialSymbol(SpecialSymbol::Dot), _span)) => {
+                self.take_next(); // consume '.'
+
+                let (second_ident, second_ident_span) = self.expect_ident()?;
+
+                // Check for generic parameters for the second identifier
+                // let second_ident_generic_params = if matches!(self.iter.peek(),
+                // Some((Token::Bracket(Bracket::SquareOpen), _))) {
+                //     self.parse_generic_params()?
+                // } else {
+                //     None
+                // };
+
+                let associated_type = Type::Named(NamedType {
+                    name: S::new(first_ident, first_ident_span),
+                    generic_params: first_ident_generic_params,
+                });
+
+                Ok((
+                    S::new(second_ident, second_ident_span),
+                    Some(S::new(
+                        associated_type,
+                        first_ident_span.join(second_ident_span),
+                    )),
+                ))
+            }
+            _ => {
+                let (token, span) = self.take_next().unwrap();
+                Err(self.unexpected_token(token, span, IDENTIFIER_WITH_ROUND_OR_DOT))
+            }
+        }
+    }
+
+    fn parse_block(&mut self) -> ParseResult<S<Block>> {
         let start_span = self.expect(Token::Bracket(Bracket::CurlyOpen))?;
         let mut block = Vec::new();
 
@@ -552,7 +567,7 @@ where
         }
     }
 
-    fn parse_statement(&mut self) -> Result<S<Statement>, S<ParseError>> {
+    fn parse_statement(&mut self) -> ParseResult<S<Statement>> {
         let Some((token, _)) = self.iter.peek() else {
             return Err(self.unexpected_eof(STATEMENT));
         };
@@ -570,9 +585,7 @@ where
         }
     }
 
-    fn parse_variable_declaration_statement(
-        &mut self,
-    ) -> Result<S<Statement>, S<ParseError>> {
+    fn parse_variable_declaration_statement(&mut self) -> ParseResult<S<Statement>> {
         let first_span = self.expect(Token::Keyword(Keyword::Let))?;
         let (var_name, var_name_span) = self.expect_ident()?;
 
@@ -614,7 +627,7 @@ where
         }
     }
 
-    fn parse_identifier_statement(&mut self) -> Result<S<Statement>, S<ParseError>> {
+    fn parse_identifier_statement(&mut self) -> ParseResult<S<Statement>> {
         let expr = self.parse_expression(0)?;
 
         let Some((next_token, _)) = self.iter.peek() else {
@@ -633,7 +646,7 @@ where
         }
     }
 
-    fn expr_to_place(expr: S<Expr>) -> Result<S<Place>, S<ParseError>> {
+    fn expr_to_place(expr: S<Expr>) -> ParseResult<S<Place>> {
         let (expr, span) = expr.unwrap();
         let place = match expr {
             Expr::Variable(name) => Place::Variable(S::new(name, span)),
@@ -658,7 +671,7 @@ where
         Ok(S::new(place, span))
     }
 
-    fn parse_return_statement(&mut self) -> Result<S<Statement>, S<ParseError>> {
+    fn parse_return_statement(&mut self) -> ParseResult<S<Statement>> {
         let return_span = self.expect(Token::Keyword(Keyword::Return))?;
         let Some((token, _)) = self.iter.peek() else {
             return Err(self.unexpected_eof(EXPRESSION_OR_CURLY));
@@ -694,7 +707,7 @@ where
         &mut self,
         id: String,
         span: Span,
-    ) -> Result<S<FunctionCall>, S<ParseError>> {
+    ) -> ParseResult<S<FunctionCall>> {
         self.expect(Token::Bracket(Bracket::RoundOpen))?;
 
         let arguments = self.parse_comma_separated(
@@ -713,7 +726,7 @@ where
         ))
     }
 
-    fn parse_call_arg(&mut self) -> Result<CallArgument, S<ParseError>> {
+    fn parse_call_arg(&mut self) -> ParseResult<CallArgument> {
         let expr = self.parse_expression(0)?;
         Ok(CallArgument {
             name: None,
@@ -721,7 +734,7 @@ where
         })
     }
 
-    fn parse_expression(&mut self, min_bp: u8) -> Result<S<Expr>, S<ParseError>> {
+    fn parse_expression(&mut self, min_bp: u8) -> ParseResult<S<Expr>> {
         let mut left_expr = self.parse_atomic_expression()?;
 
         loop {
@@ -893,7 +906,7 @@ where
     }
 
     /// Parse an atomic expression: a literal, variable, function call.
-    fn parse_atomic_expression(&mut self) -> Result<S<Expr>, S<ParseError>> {
+    fn parse_atomic_expression(&mut self) -> ParseResult<S<Expr>> {
         match self.iter.peek() {
             Some((token, _span)) => match token {
                 Token::Identifier(_) => {
@@ -1016,7 +1029,7 @@ where
         }
     }
 
-    fn parse_tuple_literal_or_grouping(&mut self) -> Result<S<Expr>, S<ParseError>> {
+    fn parse_tuple_literal_or_grouping(&mut self) -> ParseResult<S<Expr>> {
         let Some((_, start_span)) = self.take_next() else {
             unreachable!()
         };
@@ -1062,9 +1075,7 @@ where
         }
     }
 
-    fn parse_struct_literal(
-        &mut self,
-    ) -> Result<S<StructLiteralExpr>, S<ParseError>> {
+    fn parse_struct_literal(&mut self) -> ParseResult<S<StructLiteralExpr>> {
         let start_span = self.expect(Token::Bracket(Bracket::CurlyOpen))?;
 
         let fields = self.parse_comma_separated(
@@ -1079,9 +1090,7 @@ where
         Ok(S::new(struct_lit, span))
     }
 
-    fn parse_struct_literal_field(
-        &mut self,
-    ) -> Result<S<StructLiteralField>, S<ParseError>> {
+    fn parse_struct_literal_field(&mut self) -> ParseResult<S<StructLiteralField>> {
         let (field_name, field_name_span) = self.expect_ident()?;
         self.expect(Token::SpecialSymbol(SpecialSymbol::Colon))?;
         let value = self.parse_expression(0)?;
@@ -1095,7 +1104,7 @@ where
         ))
     }
 
-    fn parse_number(&mut self) -> Result<S<Literal>, S<ParseError>> {
+    fn parse_number(&mut self) -> ParseResult<S<Literal>> {
         let (number, number_span) = self.expect_number()?;
         Ok(S::new(Literal::from_number(number), number_span))
     }
