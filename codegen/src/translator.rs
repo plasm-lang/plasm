@@ -388,6 +388,7 @@ impl<'ctx> MIRModuleTranslator<'ctx> {
                 F128 => Some(self.context.f128_type().into()),
             },
             mir::MIRType::Tuple(tuple_type) => {
+                // TODO: Clean up zero-sized types like `Void`.
                 let field_types: Vec<BasicTypeEnum> = tuple_type
                     .0
                     .iter()

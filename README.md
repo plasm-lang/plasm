@@ -55,7 +55,7 @@ plasm --help
 For example, following command will parse `test.sm` file, analyse, stop on assembly stage and emit the result in a text format:
 
 ```shell
-plasm emit test.sm --stage asm
+plasm emit asm test.sm
 ```
 
 ## Features Status Matrix
@@ -184,7 +184,7 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>if cond {...}</code></td>
+      <td><code>if cond {}</code></td>
     </tr>
     <tr>
       <th>While</th>
@@ -193,7 +193,16 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>while cond {...}</code></td>
+      <td><code>while cond {}</code></td>
+    </tr>
+    <tr>
+      <th>For loop (needs `iter`&`next` traits)</th>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>for val in iter {}</code></td>
     </tr>
     <tr>
       <th>Argument Defaults</th>
@@ -307,15 +316,6 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td><code>let a = "Hello world"</code></td>
     </tr>
     <tr>
-      <th>Zero-Size Structs</th>
-      <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td><code>type Void = struct {}</code></td>
-    </tr>
-    <tr>
       <th>Enums</th>
       <td>⬜</td>
       <td>⬜</td>
@@ -323,6 +323,15 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>⬜</td>
       <td>⬜</td>
       <td><code>type MyEnum = enum { A, B, C }</code></td>
+    </tr>
+    <tr>
+      <th>Zero-Size Structs</th>
+      <td>✅</td>
+      <td>✅</td>
+      <td>✅</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>type None = struct {}</code></td>
     </tr>
     <tr>
       <th>Zero-Size Enums</th>
@@ -359,45 +368,54 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>✅</td>
       <td>✅</td>
       <td><code>alias Pos = (I32, I32, I32)</code></td>
-    </tr> 
-    <tr>
-      <th>Type Generics</th>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td><code>type MyType[T] = struct { field: T }</code></td>
     </tr>
     <tr>
-      <th>Phantom Type Generics</th>
+      <th>Phantom Generics</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>type List[T] = struct { ptr: Ptr, len: UWord, cap: UWord }</code></td>
+      <td><code>type List[phantom T] = struct { ptr: Ptr, len: UWord, cap: UWord }</code></td>
+    </tr>
+    <tr>
+      <th>Casting</th>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>I32->Ptr</code> / <code>U32->MyId</code></td>
     </tr>
     <tr>
       <th colspan="7" align="center">Polymorphism</th>
     </tr>
     <tr>
-      <th>Concepts</th>
+      <th>Traits</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>concept default[T]()</code></td>
+      <td><code>trait fn default() -> Self</code></td>
     </tr>
     <tr>
-      <th>Generics</th>
+      <th>Type Generics & Type Monomorphization</th>
+      <td>✅</td>
+      <td>✅</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>type Box[T] = struct { inner: T }</code></td>
+    </tr>
+    <tr>
+      <th>Function Generics & Function Monomorphization</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>concept add[L, R, O](left: L, right: R) -> O</code></td>
+      <td><code>fn make_box[T](val: T) -> Box[T] {...}</code></td>
     </tr>
     <tr>
       <th>Implementations</th>
@@ -406,25 +424,43 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>impl add(left: MyType, right: MyType) -> MyType {...}</code></td>
+      <td><code>impl fn Vec2.add(l, r: Vec2) -> Vec2 {...}</code></td>
     </tr>
     <tr>
-      <th>Static Dispatch / <code>with</code> Bound</th>
+      <th>Blanket implementations</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>fn sum_list(l: List[T]) -> T with add[T, T, T]</code></td>
+      <td><code>impl fn [T].debug() {...}</code></td>
     </tr>
     <tr>
-      <th>Dynamic Dispatch</th>
+      <th><code>with</code> Bound</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td>WIP</td>
+      <td><code>trait fn iter[I](Self) -> I with I.next</code> / <code>trait fn next(iter: Self) -> type Item | None</code></td>
+    </tr>
+    <tr>
+      <th>Associated Types</th>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>trait fn add[R](Self, R) -> type Output</code></td>
+    </tr>
+    <tr>
+      <th>Dynamic Dispatch / Type Erasure</th>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td>⬜</td>
+      <td><code>fn sum_len[any T](list: List[T]) -> UWord with T.len {...}</code></td>
     </tr>
     <tr>
       <th>Closure</th>
@@ -433,16 +469,7 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>fn(x) return x + 1</code></td>
-    </tr>
-    <tr>
-      <th>For loop (needs `iter`&`next` concepts)</th>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td>⬜</td>
-      <td><code>for val in iter {}</code></td>
+      <td><code>fn(x) x + 1</code></td>
     </tr>
     <tr>
       <th colspan="7" align="center">Metaprogramming & Compile-time</th>
@@ -539,7 +566,7 @@ This is the roadmap for implementing a minimal working framework that will serve
       <th colspan="7" align="center">Standard Library</th>
     </tr>
     <tr>
-      <th>Binary & Unary Operation Concepts</th>
+      <th>Binary & Unary Operation Traits</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
@@ -593,13 +620,13 @@ This is the roadmap for implementing a minimal working framework that will serve
       <td><code>let v: Decimal = 0.1 + 0.2</code></td>
     </tr>
     <tr>
-      <th>Iter Concept</th>
+      <th>Iter Traits</th>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
       <td>⬜</td>
-      <td><code>concept iter[T, I, V](self: T) -> I with next[I, V]</code></td>
+      <td><code>trait fn iter[I](Self) -> I with I.next</code> <code>trait fn next(iter: Self) -> type Item | None</code></td>
     </tr>
   </tbody>
 </table>
@@ -621,12 +648,12 @@ There is no strict contribution flow at this stage. If you would like to take on
                            ________________             _____________________________________
                           |                |           |                                     |
  code -> tokens -> AST -> | OptHIR -> THIR | -> MIR -> | LLVM-IR -> ASM -----> artifacts ----|--> linker -> Exe
-   |        |       |     |_____________|__|     |     |             |     (.o/.a/.bc/.wasm) |
-   |        |----> CST                  |        |     |_____________|_______________________|
-   |                |                   |        |                   |
-   |                |                   |        |                   |
-Visible         Visible              Visible  Visible             Visible
-in IDE          in IDE               in IDE   in IDE              in IDE
+   |        |       |     |_____________|__|     |     |    |        |     (.o/.a/.bc/.wasm) |
+   |        |----> CST                  |        |     |____|________|_______________________|
+   |                |                   |        |          |        |
+   |                |                   |        |          |        |
+Visible         Visible              Visible  Visible    Visible  Visible
+in IDE          in IDE               in IDE   in IDE     in IDE   in IDE
 
 
 AST         Abstract Syntax Tree

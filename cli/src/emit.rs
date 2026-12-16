@@ -45,7 +45,7 @@ pub fn emit(
                 return;
             }
 
-            if stage == Stage::AST {
+            if stage == Stage::Ast {
                 print_data(&ast, format);
                 return;
             }
@@ -63,14 +63,14 @@ pub fn emit(
                 return;
             }
 
-            if stage == Stage::HIR {
+            if stage == Stage::Hir {
                 print_data(&hir, format);
                 return;
             }
 
             let mir = hir_to_mir(hir);
 
-            if stage == Stage::MIR {
+            if stage == Stage::Mir {
                 print_data(&mir, format);
                 return;
             }

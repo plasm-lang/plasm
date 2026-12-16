@@ -1,0 +1,58 @@
+type List[phantom T] = struct {
+    ptr: Ptr,
+    len: UWord,
+    cap: UWord,
+}
+
+type ListIter[T] = struct {
+    list: List[T],
+    index: UWord,
+}
+
+// Stub functions for list operations.
+fn List[T].new() -> List[T]
+fn List[T].push(list: List[T], item: T) -> List[T]
+
+// -------------------------------------------------------------- //
+
+// Consider: `I` and `Item` may be represented as monad `I[Item]`.
+
+// Iterator must implement `next`.
+trait fn iter[I](Self) -> I with I.next
+// `Item` is an associated type.
+trait fn next(iter: Self) -> type Item | None
+
+impl fn List[T].iter(list: List[T]) -> ListIter[T] {
+    return {
+        list: list,
+        index: 0,
+    }
+}
+
+impl fn ListIter[T].next(iter: ListIter[T]) -> T | None {
+    if iter.index >= iter.list.len {
+        return None
+    }
+
+    let item_ptr = iter.list.ptr + iter.index * T.size()
+    iter.index += 1
+    return item_ptr.deref[T]()
+}
+
+// -------------------------------------------------------------- //
+
+// Usage example:
+
+fn main() {
+    let list = List
+        .new()
+        .push(1)
+        .push(2)
+        .push(42)
+
+    let iter = list.iter()
+    let val1 = iter.next() // 1
+    let val2 = iter.next() // 2
+    let val3 = iter.next() // 42
+    let val4 = iter.next() // None
+}

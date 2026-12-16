@@ -1,0 +1,26 @@
+type Vec2 = (F32, F32)
+
+trait add[R, -> O](left: L, right: R) -> O
+where O is associated
+
+// Module `module_one`
+
+impl I32.add(left: I32, right: I32) -> I32 {
+    return wrapped_add(left, right)
+}
+
+// Module `module_two`
+
+impl I32.add(left: I32, right: I32) -> I32 {
+    return checked_add(left, right)
+}
+
+// Entrypoint module
+
+fn main() {
+    let a: I32 = 1
+    let b: I32 = 2
+
+    let res = a.add(b) // Error: multiple implementations of `add` for `I32`
+    let res2 = a.add(b) with module_one.I32.add
+}

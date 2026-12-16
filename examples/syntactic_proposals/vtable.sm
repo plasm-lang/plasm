@@ -1,0 +1,25 @@
+trait fn len(Self) -> UWord
+
+impl fn I32.len(self) -> UWord { ... }
+impl fn Array[T].len(self) -> UWord { ... }
+impl fn Text.len(self) -> UWord { ... }
+
+// `list` will be represented as `List` of fat pointers, where each fat pointer
+// contains a pointer to the value and a pointer to the vtable of the value's type.
+fn sum_len[any T](list: List[T]) -> UWord with T.len {
+    let total = 0
+    for item in list {
+        total += item.len()
+    }
+    return total
+}
+
+fn main() {
+    // Heterogeneous list
+    let list = [
+        1,         // I32
+        [1, 2, 3], // Array[I32]
+        "hello",   // Text
+    ]
+    let total_len = sum_len(list)
+}

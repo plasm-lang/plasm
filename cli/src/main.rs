@@ -33,12 +33,12 @@ enum Command {
 
 #[derive(Args, Debug)]
 struct EmitArgs {
+    /// Stage to show
+    #[arg(value_enum, value_name = "STAGE")]
+    stage: Stage,
     /// Path to the file to emit. If empty, entire project will be analized.
     #[arg(value_name = "PATH", value_hint = ValueHint::AnyPath)]
     path: Option<PathBuf>,
-    /// Stage to show
-    #[arg(value_enum, long, default_value_t = Stage::AST)]
-    stage: Stage,
     /// Output format
     #[arg(value_enum, long, default_value_t = Format::Text)]
     format: Format,
@@ -49,9 +49,9 @@ struct EmitArgs {
 
 #[derive(Debug, Clone, ValueEnum, PartialEq, Eq)]
 enum Stage {
-    AST,
-    HIR,
-    MIR,
+    Ast,
+    Hir,
+    Mir,
     LlvmIR,
     Asm,
     ObjectFile,
